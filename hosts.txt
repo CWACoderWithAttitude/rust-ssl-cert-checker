@@ -2,5 +2,6 @@
 # Lines starting with # are comments and will be ignored
 # Empty lines are also ignored
 
-www.microsoft.com
-www.intel.com
+www.heise.de
+www.paypal.com
+paypal.com

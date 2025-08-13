@@ -23,25 +23,32 @@ fn main() {
         Ok(hosts) => hosts,
         Err(e) => {
             eprintln!("Warning: Could not read hosts.txt ({}), using default hosts", e);
-            vec![
-                "www.baloise.de".to_string(),
-                "www.heise.de".to_string(),
-                "www.github.com".to_string(),
-                "www.gitlab.com".to_string(),
-                "github.com".to_string(),
-                "siemens.de".to_string(),
-                "cwacoderwithattitiude.github.io".to_string(),
-                "primevideo.com".to_string()
-            ]
+            get_default_hosts()
         }
     };
     
     // Convert Vec<String> to Vec<&str> for the check_cert function
     let host_refs: Vec<&str> = hosts.iter().map(|s| s.as_str()).collect();
-    check_cert(&host_refs);
+    match check_cert_to_file(&host_refs, "certificates.csv") {
+        Ok(_) => println!("Certificate data written to certificates.csv"),
+        Err(e) => eprintln!("Error processing certificates: {}", e),
+    }
 }
 
-fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
+pub fn get_default_hosts() -> Vec<String> {
+    vec![
+        "www.baloise.de".to_string(),
+        "www.heise.de".to_string(),
+        "www.github.com".to_string(),
+        "www.gitlab.com".to_string(),
+        "github.com".to_string(),
+        "siemens.de".to_string(),
+        "cwacoderwithattitiude.github.io".to_string(),
+        "primevideo.com".to_string()
+    ]
+}
+
+pub fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
     let file = File::open(filename)?;
     let reader = BufReader::new(file);
     let mut hosts = Vec::new();
@@ -57,21 +64,12 @@ fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
     Ok(hosts)
 }
 
-fn check_cert(hosts: &[&str]) {
+pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<()> {
     // Create or open the CSV file
-    let mut file = match File::create("certificates.csv") {
-        Ok(file) => file,
-        Err(e) => {
-            eprintln!("Error creating CSV file: {}", e);
-            return;
-        }
-    };
+    let mut file = File::create(output_file)?;
     
     // Write CSV header
-    if let Err(e) = writeln!(file, "Host;Not Before;Not After;Common Name;Organization") {
-        eprintln!("Error writing CSV header: {}", e);
-        return;
-    }
+    writeln!(file, "Host;Not Before;Not After;Common Name;Organization")?;
     
     for &host in hosts {
         match CheckSSL::from_domain(host) {
@@ -81,23 +79,17 @@ fn check_cert(hosts: &[&str]) {
                 let common_name = &certificate.intermediate.common_name;
                 let organization = &certificate.intermediate.organization;
                 
-                //println!("Certificate for {}: valid from {} to {}", host, not_before, not_after);
-                
                 // Write to CSV file
-                if let Err(e) = writeln!(file, "{};{};{};{};{}", 
-                    host, not_before, not_after, common_name, organization) {
-                    eprintln!("Error writing to CSV file: {}", e);
-                }
+                writeln!(file, "{};{};{};{};{}", 
+                    host, not_before, not_after, common_name, organization)?;
             },
             Err(e) => {
-                eprintln!("Fehler beim Abrufen des Zertifikats: {}", e);
+                eprintln!("Error retrieving certificate for {}: {}", host, e);
                 // Write error to CSV as well
-                if let Err(write_err) = writeln!(file, "{};ERROR;ERROR;ERROR;ERROR", host) {
-                    eprintln!("Error writing error to CSV file: {}", write_err);
-                }
+                writeln!(file, "{};ERROR;ERROR;ERROR;ERROR", host)?;
             },
         }
     }
     
-    println!("Certificate data written to certificates.csv");
+    Ok(())
 }
