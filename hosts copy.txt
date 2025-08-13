@@ -1,0 +1,12 @@
+# This is a hosts file for SSL certificate checking
+# Lines starting with # are comments and will be ignored
+# Empty lines are also ignored
+
+www.baloise.de
+www.heise.de
+www.github.com
+www.gitlab.com
+github.com
+siemens.de
+cwacoderwithattitiude.github.io
+primevideo.com

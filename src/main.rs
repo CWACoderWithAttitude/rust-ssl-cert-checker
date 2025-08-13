@@ -12,15 +12,49 @@ fn main() {
 extern crate checkssl;
 use checkssl::CheckSSL;
 use std::fs::File;
-use std::io::Write;
+use std::io::{Write, BufRead, BufReader};
 
 fn main() {
     let name = "Rust SSL CertChecker";
     println!("Hello, {}!", name);
 
-    let hosts: [&str; 8] = ["www.baloise.de", "www.heise.de", "www.github.com", "www.gitlab.com", "github.com", "siemens.de", "cwacoderwithattitiude.github.io", "primevideo.com"];
-    check_cert(&hosts);
+    // Read hosts from file, fallback to hardcoded list if file doesn't exist
+    let hosts = match read_hosts_from_file("hosts.txt") {
+        Ok(hosts) => hosts,
+        Err(e) => {
+            eprintln!("Warning: Could not read hosts.txt ({}), using default hosts", e);
+            vec![
+                "www.baloise.de".to_string(),
+                "www.heise.de".to_string(),
+                "www.github.com".to_string(),
+                "www.gitlab.com".to_string(),
+                "github.com".to_string(),
+                "siemens.de".to_string(),
+                "cwacoderwithattitiude.github.io".to_string(),
+                "primevideo.com".to_string()
+            ]
+        }
+    };
+    
+    // Convert Vec<String> to Vec<&str> for the check_cert function
+    let host_refs: Vec<&str> = hosts.iter().map(|s| s.as_str()).collect();
+    check_cert(&host_refs);
+}
 
+fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
+    let file = File::open(filename)?;
+    let reader = BufReader::new(file);
+    let mut hosts = Vec::new();
+    
+    for line in reader.lines() {
+        let line = line?;
+        let trimmed = line.trim();
+        if !trimmed.is_empty() && !trimmed.starts_with('#') {
+            hosts.push(trimmed.to_string());
+        }
+    }
+    
+    Ok(hosts)
 }
 
 fn check_cert(hosts: &[&str]) {

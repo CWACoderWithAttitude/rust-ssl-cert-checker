@@ -1,0 +1,6 @@
+# This is a hosts file for SSL certificate checking
+# Lines starting with # are comments and will be ignored
+# Empty lines are also ignored
+
+www.microsoft.com
+www.intel.com
