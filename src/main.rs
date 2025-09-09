@@ -13,6 +13,7 @@ fn main() {
 //use checkssl::CheckSSL;
 extern crate openssl;
 use openssl::ssl::{SslConnector, SslMethod};
+use openssl::x509::X509;
 use std::fs::File;
 use std::io::{Write, BufRead, BufReader};
 use std::net::TcpStream;
@@ -80,11 +81,7 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
     let connector = builder.build();
 
     for &host in hosts {
-        // Split host and port if present
-        let (hostname, port) = match host.split_once(':') {
-            Some((h, p)) => (h, p),
-            None => (host, "443"),
-        };
+        let (hostname, port) = split_host_port(host);
         let addr = format!("{}:{}", hostname, port);
         match TcpStream::connect(&addr) {
             Ok(stream) => {
@@ -92,24 +89,10 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
                     Ok(ssl_stream) => {
                         let cert = ssl_stream.ssl().peer_certificate();
                         if let Some(cert) = cert {
-                            let not_before = cert.not_before().to_string();
-                            let not_after = cert.not_after().to_string();
-                            let common_name = cert.subject_name()
-                                .entries_by_nid(openssl::nid::Nid::COMMONNAME)
-                                .next()
-                                .and_then(|e| e.data().as_utf8().ok())
-                                .map(|s| s.to_string())
-                                .unwrap_or_else(|| "".to_string());
-                            // Extract SANs
-                            let sans = cert.subject_alt_names()
-                                .map(|names| {
-                                    names.iter()
-                                        .filter_map(|name| name.dnsname())
-                                        .map(|dns| dns.to_string())
-                                        .collect::<Vec<_>>()
-                                        .join(", ")
-                                })
-                                .unwrap_or_else(|| "".to_string());
+                            let not_before = get_cert_not_before(&cert);
+                            let not_after = get_cert_not_after(&cert);
+                            let common_name = get_cert_common_name(&cert);
+                            let sans = get_cert_sans(&cert);
                             writeln!(file, "{};{};{};{};{}", host, not_before, not_after, common_name, sans)?;
                         } else {
                             writeln!(file, "{};NO CERT;NO CERT;NO CERT;NO CERT", host)?;
@@ -129,4 +112,40 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
     }
 
     Ok(())
+}
+
+fn split_host_port(host: &str) -> (&str, &str) {
+    match host.split_once(':') {
+        Some((h, p)) => (h, p),
+        None => (host, "443"),
+    }
+}
+
+fn get_cert_not_before(cert: &X509) -> String {
+    cert.not_before().to_string()
+}
+
+fn get_cert_not_after(cert: &X509) -> String {
+    cert.not_after().to_string()
+}
+
+fn get_cert_common_name(cert: &X509) -> String {
+    cert.subject_name()
+        .entries_by_nid(openssl::nid::Nid::COMMONNAME)
+        .next()
+        .and_then(|e| e.data().as_utf8().ok())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| "".to_string())
+}
+
+fn get_cert_sans(cert: &X509) -> String {
+    cert.subject_alt_names()
+        .map(|names| {
+            names.iter()
+                .filter_map(|name| name.dnsname())
+                .map(|dns| dns.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_else(|| "".to_string())
 }
