@@ -29,6 +29,7 @@ fn main() {
         }
     };
     println!("hosts, {}!", hosts.join(", "));
+    println!("# hosts, {}!", hosts.len());
     /*
     */
     
