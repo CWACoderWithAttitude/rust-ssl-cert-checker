@@ -11,10 +11,11 @@ fn main() {
 // https://doc.rust-lang.org/cargo/commands/cargo-add.html
 //extern crate checkssl;
 //use checkssl::CheckSSL;
-//use openssl::ssl::{SslConnector, SslMethod};
+extern crate openssl;
+use openssl::ssl::{SslConnector, SslMethod};
 use std::fs::File;
 use std::io::{Write, BufRead, BufReader};
-use std::net::TcpStream;
+//use std::net::TcpStream;
 
 fn main() {
     let name = "Rust SSL CertChecker";
@@ -33,11 +34,11 @@ fn main() {
     
     let host_refs: Vec<&str> = hosts.iter().map(|s| s.as_str()).collect();
     println!("host_refs, {}!", host_refs.join(", "));
-    /*
     match check_cert_to_file(&host_refs, "certificates.csv") {
         Ok(_) => println!("Certificate data written to certificates.csv"),
         Err(e) => eprintln!("Error processing certificates: {}", e),
-    }
+}
+        /*
     */
 }
 
@@ -69,12 +70,12 @@ pub fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
 
     Ok(hosts)
 }
-/*
 pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<()> {
     let mut file = File::create(output_file)?;
     writeln!(file, "Host;Not Before;Not After;Common Name")?;
-
+    
     let connector = SslConnector::builder(SslMethod::tls()).unwrap().build();
+    /*
 
     for &host in hosts {
         let addr = format!("{}:443", host);
@@ -109,7 +110,7 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
             }
         }
     }
+    */
 
     Ok(())
 }
-*/
