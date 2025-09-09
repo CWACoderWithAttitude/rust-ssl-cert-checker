@@ -15,7 +15,7 @@ extern crate openssl;
 use openssl::ssl::{SslConnector, SslMethod};
 use std::fs::File;
 use std::io::{Write, BufRead, BufReader};
-//use std::net::TcpStream;
+use std::net::TcpStream;
 
 fn main() {
     let name = "Rust SSL CertChecker";
@@ -75,8 +75,7 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
     writeln!(file, "Host;Not Before;Not After;Common Name")?;
     
     let connector = SslConnector::builder(SslMethod::tls()).unwrap().build();
-    /*
-
+    
     for &host in hosts {
         let addr = format!("{}:443", host);
         match TcpStream::connect(&addr) {
@@ -88,29 +87,30 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
                             let not_before = cert.not_before().to_string();
                             let not_after = cert.not_after().to_string();
                             let common_name = cert.subject_name()
-                                .entries_by_nid(openssl::nid::Nid::COMMONNAME)
-                                .next()
-                                .and_then(|e| e.data().as_utf8().ok())
-                                .map(|s| s.to_string())
-                                .unwrap_or_else(|| "".to_string());
-                            writeln!(file, "{};{};{};{}", host, not_before, not_after, common_name)?;
+                            .entries_by_nid(openssl::nid::Nid::COMMONNAME)
+                            .next()
+                            .and_then(|e| e.data().as_utf8().ok())
+                            .map(|s| s.to_string())
+                            .unwrap_or_else(|| "".to_string());
+                        writeln!(file, "{};{};{};{}", host, not_before, not_after, common_name)?;
                         } else {
                             writeln!(file, "{};NO CERT;NO CERT;NO CERT", host)?;
-                        }
-                    }
-                    Err(e) => {
-                        eprintln!("SSL error for {}: {}", host, e);
-                        writeln!(file, "{};SSL ERROR;SSL ERROR;SSL ERROR", host)?;
-                    }
-                }
-            }
-            Err(e) => {
-                eprintln!("TCP error for {}: {}", host, e);
-                writeln!(file, "{};TCP ERROR;TCP ERROR;TCP ERROR", host)?;
-            }
-        }
+                            }
+                            }
+                            Err(e) => {
+                                eprintln!("SSL error for {}: {}", host, e);
+                                writeln!(file, "{};SSL ERROR;SSL ERROR;SSL ERROR", host)?;
+                                }
+                                }
+                                }
+                                Err(e) => {
+                                    eprintln!("TCP error for {}: {}", host, e);
+                                    writeln!(file, "{};TCP ERROR;TCP ERROR;TCP ERROR", host)?;
+                                    }
+                                    }
+        /*
+        */
     }
-    */
 
     Ok(())
 }
