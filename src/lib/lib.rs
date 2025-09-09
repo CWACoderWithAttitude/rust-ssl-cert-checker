@@ -1,8 +1,10 @@
 // Re-export functions from main for testing purposes
-extern crate checkssl;
-use checkssl::CheckSSL;
+//extern crate checkssl;
+//use checkssl::CheckSSL;
 use std::fs::File;
 use std::io::{Write, BufRead, BufReader};
+use openssl::ssl::{SslConnector, SslMethod};
+use std::net::TcpStream;
 
 pub fn get_default_hosts() -> Vec<String> {
     vec![
@@ -34,31 +36,50 @@ pub fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
 }
 
 pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<()> {
-    // Create or open the CSV file
     let mut file = File::create(output_file)?;
-    
-    // Write CSV header
     writeln!(file, "Host;Not Before;Not After;Common Name;Organization")?;
-    
+
+    let connector = SslConnector::builder(SslMethod::tls()).unwrap().build();
+
     for &host in hosts {
-        match CheckSSL::from_domain(host) {
-            Ok(certificate) => {
-                let not_before = certificate.intermediate.not_before;
-                let not_after = certificate.intermediate.not_after;
-                let common_name = &certificate.intermediate.common_name;
-                let organization = &certificate.intermediate.organization;
-                
-                // Write to CSV file
-                writeln!(file, "{};{};{};{};{}", 
-                    host, not_before, not_after, common_name, organization)?;
-            },
+        let addr = format!("{}:443", host);
+        match TcpStream::connect(&addr) {
+            Ok(stream) => {
+                match connector.connect(host, stream) {
+                    Ok(ssl_stream) => {
+                        let cert = ssl_stream.ssl().peer_certificate();
+                        if let Some(cert) = cert {
+                            let not_before = cert.not_before().to_string();
+                            let not_after = cert.not_after().to_string();
+                            let common_name = cert.subject_name()
+                                .entries_by_nid(openssl::nid::Nid::COMMONNAME)
+                                .next()
+                                .and_then(|e| e.data().as_utf8().ok())
+                                .map(|s| s.to_string())
+                                .unwrap_or_else(|| "".to_string());
+                            let organization = cert.subject_name()
+                                .entries_by_nid(openssl::nid::Nid::ORGANIZATIONNAME)
+                                .next()
+                                .and_then(|e| e.data().as_utf8().ok())
+                                .map(|s| s.to_string())
+                                .unwrap_or_else(|| "".to_string());
+                            writeln!(file, "{};{};{};{};{}", host, not_before, not_after, common_name, organization)?;
+                        } else {
+                            writeln!(file, "{};NO CERT;NO CERT;NO CERT;NO CERT", host)?;
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("SSL error for {}: {}", host, e);
+                        writeln!(file, "{};SSL ERROR;SSL ERROR;SSL ERROR;SSL ERROR", host)?;
+                    }
+                }
+            }
             Err(e) => {
-                eprintln!("Error retrieving certificate for {}: {}", host, e);
-                // Write error to CSV as well
-                writeln!(file, "{};ERROR;ERROR;ERROR;ERROR", host)?;
-            },
+                eprintln!("TCP error for {}: {}", host, e);
+                writeln!(file, "{};TCP ERROR;TCP ERROR;TCP ERROR;TCP ERROR", host)?;
+            }
         }
     }
-    
+
     Ok(())
 }

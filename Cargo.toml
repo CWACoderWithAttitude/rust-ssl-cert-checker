@@ -3,8 +3,11 @@ name = "hello_remote_world"
 version = "0.1.0"
 authors = ["VS Code <vscode@microsoft.com>"]
 
-[lib]
-path ="./src/lib/lib.rs"
+#[lib]
+#path ="./src/lib/lib.rs"
 
 [dependencies]
-checkssl = "0.2"
+openssl = "0.10.73"
+
+#[dependencies]
+#checkssl = "0.2"
