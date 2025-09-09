@@ -1,17 +1,11 @@
 /*--------------------------------------------------------------------------------------------------------------
- * Copyright (c) Microsoft Corporation. All rights reserved.
+ * Copyright (c) Volker Benders. All rights reserved.
  * Licensed under the MIT License. See https://go.microsoft.com/fwlink/?linkid=2090316 for license information.
  *-------------------------------------------------------------------------------------------------------------*/
-/* 
-fn main() {
-    let name = "VS Code Remote - Containers";
-    println!("Hello, {}!", name);
-}
-*/
-// https://doc.rust-lang.org/cargo/commands/cargo-add.html
-//extern crate checkssl;
-//use checkssl::CheckSSL;
+
 extern crate openssl;
+extern crate chrono;
+use chrono::Local;
 use openssl::ssl::{SslConnector, SslMethod};
 use openssl::x509::X509;
 use std::fs::File;
@@ -19,9 +13,6 @@ use std::io::{Write, BufRead, BufReader};
 use std::net::TcpStream;
 
 fn main() {
-    let name = "Rust SSL CertChecker";
-    println!("Hello, {}!", name);
-    
     let hosts = match read_hosts_from_file("hosts.txt") {
         Ok(hosts) => hosts,
         Err(e) => {
@@ -29,24 +20,19 @@ fn main() {
             get_default_hosts()
         }
     };
-    println!("hosts, {}!", hosts.join(", "));
-    println!("# hosts, {}!", hosts.len());
-    /*
-    */
     
     let host_refs: Vec<&str> = hosts.iter().map(|s| s.as_str()).collect();
     println!("host_refs, {}!", host_refs.join(", "));
-    match check_cert_to_file(&host_refs, "certificates.csv") {
+    match check_certs_and_write_to_file(&host_refs, "certificates") {
         Ok(_) => println!("Certificate data written to certificates.csv"),
         Err(e) => eprintln!("Error processing certificates: {}", e),
 }
-        /*
-    */
 }
 
 pub fn get_default_hosts() -> Vec<String> {
     vec![
-        "www.baloise.de".to_string(),
+        "www.apple.com".to_string(),
+        "www.apple.de".to_string(),
         "www.heise.de".to_string(),
         "www.github.com".to_string(),
         "www.gitlab.com".to_string(),
@@ -72,8 +58,12 @@ pub fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
 
     Ok(hosts)
 }
-pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<()> {
-    let mut file = File::create(output_file)?;
+pub fn check_certs_and_write_to_file(hosts: &[&str], output_file_prefix: &str) -> std::io::Result<()> {
+    // Generate timestamp string
+    let timestamp = Local::now().format("%Y%m%d-%H%M").to_string();
+    let output_file = format!("{}_{}.csv", timestamp, output_file_prefix);
+
+    let mut file = File::create(&output_file)?;
     writeln!(file, "Host;Not Before;Not After;Common Name;SANs")?;
 
     let mut builder = SslConnector::builder(SslMethod::tls()).unwrap();
@@ -111,6 +101,7 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
         }
     }
 
+    println!("Certificate data written to {}", output_file);
     Ok(())
 }
 

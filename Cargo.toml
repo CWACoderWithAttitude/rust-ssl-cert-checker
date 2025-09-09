@@ -1,13 +1,8 @@
 [package]
-name = "hello_remote_world"
+name = "rust_ssl_cert_checker"
 version = "0.1.0"
-authors = ["VS Code <vscode@microsoft.com>"]
-
-#[lib]
-#path ="./src/lib/lib.rs"
+authors = ["VS Code <vbenders@gmail.com>"]
 
 [dependencies]
 openssl = "0.10.73"
-
-#[dependencies]
-#checkssl = "0.2"
+chrono = "0.4"
