@@ -5,4 +5,8 @@
 www.heise.de
 www.paypal.com
 paypal.com
-m914ita2t89hdzwb.myfritz.net
+m914ita2t89hdzwb.myfritz.net:443
+x.com
+tesla.com
+starlink.com
+spacex.com

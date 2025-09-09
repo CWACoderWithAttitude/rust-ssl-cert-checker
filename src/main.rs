@@ -80,10 +80,15 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
     let connector = builder.build();
 
     for &host in hosts {
-        let addr = format!("{}:443", host);
+        // Split host and port if present
+        let (hostname, port) = match host.split_once(':') {
+            Some((h, p)) => (h, p),
+            None => (host, "443"),
+        };
+        let addr = format!("{}:{}", hostname, port);
         match TcpStream::connect(&addr) {
             Ok(stream) => {
-                match connector.connect(host, stream) {
+                match connector.connect(hostname, stream) {
                     Ok(ssl_stream) => {
                         let cert = ssl_stream.ssl().peer_certificate();
                         if let Some(cert) = cert {
