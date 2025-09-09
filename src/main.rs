@@ -73,7 +73,7 @@ pub fn read_hosts_from_file(filename: &str) -> std::io::Result<Vec<String>> {
 }
 pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<()> {
     let mut file = File::create(output_file)?;
-    writeln!(file, "Host;Not Before;Not After;Common Name")?;
+    writeln!(file, "Host;Not Before;Not After;Common Name;SANs")?;
 
     let mut builder = SslConnector::builder(SslMethod::tls()).unwrap();
     builder.set_verify(openssl::ssl::SslVerifyMode::NONE); // Allow self-signed and expired certs
@@ -95,20 +95,30 @@ pub fn check_cert_to_file(hosts: &[&str], output_file: &str) -> std::io::Result<
                                 .and_then(|e| e.data().as_utf8().ok())
                                 .map(|s| s.to_string())
                                 .unwrap_or_else(|| "".to_string());
-                            writeln!(file, "{};{};{};{}", host, not_before, not_after, common_name)?;
+                            // Extract SANs
+                            let sans = cert.subject_alt_names()
+                                .map(|names| {
+                                    names.iter()
+                                        .filter_map(|name| name.dnsname())
+                                        .map(|dns| dns.to_string())
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                })
+                                .unwrap_or_else(|| "".to_string());
+                            writeln!(file, "{};{};{};{};{}", host, not_before, not_after, common_name, sans)?;
                         } else {
-                            writeln!(file, "{};NO CERT;NO CERT;NO CERT", host)?;
+                            writeln!(file, "{};NO CERT;NO CERT;NO CERT;NO CERT", host)?;
                         }
                     }
                     Err(e) => {
                         eprintln!("SSL error for {}: {}", host, e);
-                        writeln!(file, "{};SSL ERROR;SSL ERROR;SSL ERROR", host)?;
+                        writeln!(file, "{};SSL ERROR;SSL ERROR;SSL ERROR;SSL ERROR", host)?;
                     }
                 }
             }
             Err(e) => {
                 eprintln!("TCP error for {}: {}", host, e);
-                writeln!(file, "{};TCP ERROR;TCP ERROR;TCP ERROR", host)?;
+                writeln!(file, "{};TCP ERROR;TCP ERROR;TCP ERROR;TCP ERROR", host)?;
             }
         }
     }
